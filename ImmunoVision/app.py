@@ -4011,7 +4011,8 @@ def campaign_record_dose(campaign_id, child_id):
                 _log_dose_date_changes(child, [(campaign.name, previous, administered)])
             else:
                 log_activity(f"Recorded {campaign.name} dose for {child_label(child)}")
-            flash(f"Saved {child.full_name}'s dose.", "success")
+            result = _recompute_risk(child)  # every change to a child's record re-assesses them
+            flash(f"Saved {child.full_name}'s dose. Risk re-assessed: {result['label']}", "success")
     return redirect(url_for("rhu.campaign_worklist", campaign_id=campaign.id,
                              barangay_id=request.form.get("barangay_id") or None,
                              pending=request.form.get("pending") or None,
@@ -4888,7 +4889,8 @@ def campaign_record_dose(campaign_id, child_id):
                 _log_dose_date_changes(child, [(campaign.name, previous, administered)])
             else:
                 log_activity(f"Recorded {campaign.name} dose for {child_label(child)}")
-            flash(f"Saved {child.full_name}'s dose.", "success")
+            result = _recompute_risk(child)  # every change to a child's record re-assesses them
+            flash(f"Saved {child.full_name}'s dose. Risk re-assessed: {result['label']}", "success")
     return redirect(url_for("bhw.campaign_worklist", campaign_id=campaign.id,
                              pending=request.form.get("pending") or None,
                              q=request.form.get("q") or None))
@@ -5233,9 +5235,7 @@ def quick_info(child_id):
     db.session.commit()
     new = _child_info_json(child)
     changed = [labels[k] for k in labels if old[k] != new[k]]
-    risk = None
-    if old["date_of_birth"] != new["date_of_birth"] or old["sex"] != new["sex"] or old["date_registered"] != new["date_registered"]:
-        risk = _recompute_risk(child)["label"]  # age, sex and registration feed the model
+    risk = _recompute_risk(child)["label"] if changed else None  # every update re-assesses the child
     if changed:
         log_activity(f"Updated {', '.join(changed)} for {child_label(child)}")
     return jsonify({"ok": True, "child": new, "risk": risk, "row": _quick_row_state(child)})
