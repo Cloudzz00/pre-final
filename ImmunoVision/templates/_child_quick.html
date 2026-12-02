@@ -38,9 +38,14 @@ tr.qp-row > td { background: #f8fafc !important; padding: 0 !important; border-b
 .qp-info-grid dd.qp-v-due { color: var(--primary); }
 .qp-info-grid dd.qp-v-muted, small.qp-v-muted { color: #9ca3af; font-weight: 500; }
 .qp-info-grid label small { display: block; font-size: 11px; margin-top: 3px; }
+.qp-info-grid input.qp-bad { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+.qp-info-grid small.qp-why { line-height: 1.35; }
+.qp-info-grid small[hidden] { display: none; }
 .qp-info-grid input[disabled] { background: #f8fafc; color: #9ca3af; }
 .qp-info-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .qp-info-actions .qp-help { margin: 0 auto 0 0; }
+.qp-info-actions .btn { white-space: nowrap; flex: none; }
+.qp-info-actions .btn-primary:disabled { background: #cbd5e1; border-color: #cbd5e1; color: #fff; cursor: not-allowed; }
 .qp-elsewhere { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-secondary); margin-top: 10px; cursor: pointer; }
 .qp-elsewhere[hidden] { display: none; }
 .qp-elsewhere input { margin-top: 2px; accent-color: var(--primary); }
@@ -242,10 +247,64 @@ tr.qp-row > td { background: #f8fafc !important; padding: 0 !important; border-b
     const vShownF = (i, v) => i.name === 'mnp_given' ? (v ? 'Yes' : 'No') : (v ? longDate(v) : 'Not given');
     let vSaved = {};
     vFields().forEach(i => { vSaved[i.name] = i.value; });
-    function vOpen(open) { vView.hidden = open; vForm.hidden = !open; vEdit.hidden = open; vMsg.hidden = true; }
+    function vOpen(open) { vView.hidden = open; vForm.hidden = !open; vEdit.hidden = open; vMsg.hidden = true; if (open) vCheck(); }
+
+    // Checks every date as it is typed and says why one is not allowed,
+    // with the same rules the server applies.
+    const DAY = 864e5;
+    const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+    const vSave = vSec.querySelector('.qp-vacc-save');
+    function vCheck() {
+      const doses = [...vForm.querySelectorAll('input[data-code]')];
+      const series = {};
+      doses.forEach(i => { (series[i.dataset.antigen] = series[i.dataset.antigen] || []).push(i); });
+      let bad = 0;
+      [...vForm.querySelectorAll('input[type=date]')].forEach(i => {
+        const why = i.parentElement.querySelector('.qp-why');
+        if (!why || i.disabled) return;
+        const v = i.value, changed = v !== (vSaved[i.name] || '');
+        let msg = '', hint = '';
+        if (v && v > today) msg = "Can't be after today.";
+        else if (v && v < dobMin) msg = "Can't be before the child's birth (" + fmt(dobMin) + ').';
+        else if (i.dataset.code) {
+          const list = series[i.dataset.antigen], k = list.indexOf(i);
+          const prev = list[k - 1], next = list[k + 1];
+          const minAge = +i.dataset.minage;
+          const ageTxt = minAge >= 270 ? '9 months' : Math.round(minAge / 7) + ' weeks';
+          let earliest = minAge ? addDays(dobMin, minAge) : dobMin;
+          let must = minAge ? `the child must be at least ${ageTxt} old` : '', short = minAge ? `at ${ageTxt} old` : '';
+          if (prev && prev.value) {
+            const gap = addDays(prev.value, 28);
+            if (gap > earliest) { earliest = gap; must = `it must be 4 weeks after ${prev.dataset.short}, given ${fmt(prev.value)}`; short = `4 weeks after ${prev.dataset.short} on ${fmt(prev.value)}`; }
+          }
+          if (v && changed) {
+            if (prev && !prev.value) msg = `Record ${prev.dataset.short} first. Doses must be given in order.`;
+            else if (prev && v < prev.value) msg = `Can't be before ${prev.dataset.short} (${fmt(prev.value)}).`;
+            else if (v < earliest) msg = `Too early: ${must}. Earliest: ${fmt(earliest)}.`;
+            else if (next && next.value && v > addDays(next.value, -28)) msg = `Must be at least 4 weeks before ${next.dataset.short} (${fmt(next.value)}). Latest: ${fmt(addDays(next.value, -28))}.`;
+          } else if (!v && changed && next && next.value) msg = `Can't be removed while ${next.dataset.short} is recorded.`;
+          else if (!v && earliest > today && !(prev && !prev.value)) hint = `Can be given from ${fmt(earliest)}, ${short}.`;
+          else if (!v && prev && !prev.value) hint = `Record ${prev.dataset.short} first.`;
+        }
+        why.hidden = !(msg || hint);
+        why.textContent = msg || hint;
+        why.className = 'qp-why ' + (msg ? 'qp-v-late' : 'qp-v-muted');
+        i.classList.toggle('qp-bad', !!msg);
+        const other = [...i.parentElement.querySelectorAll('small:not(.qp-why)')];
+        other.forEach(o => { o.hidden = !!(msg || hint); });
+        if (msg) bad++;
+      });
+      vSave.disabled = bad > 0;
+      vMsg.hidden = bad === 0;
+      vMsg.textContent = bad ? `${bad} date${bad === 1 ? '' : 's'} can't be saved yet. The reason is under each one marked in red.` : '';
+      return bad;
+    }
+    vForm.addEventListener('input', vCheck);
+    vForm.addEventListener('change', vCheck);
     vEdit.addEventListener('click', () => vOpen(true));
     vSec.querySelector('.qp-vacc-cancel').addEventListener('click', () => { vFields().forEach(i => { i.value = vSaved[i.name]; }); vOpen(false); });
     vSec.querySelector('.qp-vacc-save').addEventListener('click', async () => {
+      if (vCheck()) return;
       const diffs = vFields().filter(i => i.value !== vSaved[i.name]);
       if (!diffs.length) { vOpen(false); return; }
       const bad = diffs.find(i => i.type === 'date' && i.value && (i.value > today || i.value < dobMin));

@@ -69,20 +69,22 @@
         {% set locked = d.status in ('upcoming', 'past-window') %}
         <label><span>{{ d.short }} ({{ g.label }})</span>
           <input class="qp-in" type="date" name="date_{{ d.code }}" data-label="{{ d.name }}" data-short="{{ d.short }}"
+                 data-code="{{ d.code }}" data-antigen="{{ d.antigen }}" data-minage="{{ d.min_age }}" data-locked="{{ '1' if locked else '' }}"
                  data-stock="{{ d.stock if (show_stock and d.stock is not none) else '' }}"
                  max="{{ today.isoformat() }}" min="{{ child.date_of_birth.isoformat() }}"
                  value="{{ d.date.isoformat() if d.date else '' }}" {{ 'disabled' if locked }}>
           {% if locked %}<small class="qp-v-muted">{{ 'Age passed' if d.status == 'past-window' else 'Not due until ' ~ d.due_on.strftime('%m/%d/%Y') }}</small>
           {% elif d.status == 'overdue' %}<small class="qp-v-late">Overdue since {{ d.due_on.strftime('%m/%d/%Y') }}</small>
           {% elif show_stock and d.stock is not none and not d.date %}<small class="{{ 'qp-v-late' if d.stock <= 0 else 'qp-v-muted' }}">{{ d.stock }} in stock</small>{% endif %}
+          <small class="qp-why" hidden></small>
         </label>
         {% endfor %}{% endfor %}
       </div>
       <div class="qp-sub qp-sub-gap">Other vaccines and supplements</div>
       <div class="qp-info-grid">
-        {% for o in other.optional %}<label><span>{{ o.name }} (optional)</span><input class="qp-in" type="date" name="dose_{{ o.code }}" data-label="{{ o.name }}" max="{{ today.isoformat() }}" min="{{ child.date_of_birth.isoformat() }}" value="{{ o.date.isoformat() if o.date else '' }}"></label>{% endfor %}
-        {% for c in other.campaigns %}<label><span>Campaign: {{ c.name }}</span><input class="qp-in" type="date" name="dose_campaign_{{ c.id }}" data-label="Campaign: {{ c.name }}" max="{{ today.isoformat() }}" min="{{ child.date_of_birth.isoformat() }}" value="{{ c.date.isoformat() if c.date else '' }}"></label>{% endfor %}
-        <label><span>Vitamin A (date given)</span><input class="qp-in" type="date" name="vitamin_a_date" data-label="Vitamin A" max="{{ today.isoformat() }}" min="{{ child.date_of_birth.isoformat() }}" value="{{ child.vitamin_a_date.isoformat() if child.vitamin_a_date else '' }}"></label>
+        {% for o in other.optional %}<label><span>{{ o.name }} (optional)</span><input class="qp-in" type="date" name="dose_{{ o.code }}" data-label="{{ o.name }}" max="{{ today.isoformat() }}" min="{{ child.date_of_birth.isoformat() }}" value="{{ o.date.isoformat() if o.date else '' }}"><small class="qp-why" hidden></small></label>{% endfor %}
+        {% for c in other.campaigns %}<label><span>Campaign: {{ c.name }}</span><input class="qp-in" type="date" name="dose_campaign_{{ c.id }}" data-label="Campaign: {{ c.name }}" max="{{ today.isoformat() }}" min="{{ child.date_of_birth.isoformat() }}" value="{{ c.date.isoformat() if c.date else '' }}"><small class="qp-why" hidden></small></label>{% endfor %}
+        <label><span>Vitamin A (date given)</span><input class="qp-in" type="date" name="vitamin_a_date" data-label="Vitamin A" max="{{ today.isoformat() }}" min="{{ child.date_of_birth.isoformat() }}" value="{{ child.vitamin_a_date.isoformat() if child.vitamin_a_date else '' }}"><small class="qp-why" hidden></small></label>
         <label><span>MNP given</span><select class="qp-in" name="mnp_given" data-label="MNP given"><option value="" {{ 'selected' if not child.mnp_given }}>No</option><option value="1" {{ 'selected' if child.mnp_given }}>Yes</option></select></label>
       </div>
       {% if show_stock %}<label class="qp-elsewhere"><input type="checkbox" class="qp-vacc-elsewhere"> Transferred in: new doses here were given at another health center, so no stock is taken from this barangay.</label>{% endif %}
