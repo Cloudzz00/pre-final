@@ -4977,7 +4977,8 @@ def _quick_doses(child):
         previous[antigen] = code
         row = {"code": code, "name": name, "short": _short_dose_name(code), "status": d["status"],
                "date": d["date"], "due_on": d["due_on"], "visit": _VISIT_LABELS.get(rec_days, ""),
-               "earliest": None, "latest": None, "lock": None, "stock": stock.get(vt.antigen_id) if stock else None,
+               "earliest": None, "latest": None, "lock": None, "antigen": antigen,
+               "min_age": dp.DOSE_MIN_AGE_DAYS.get(code, 0), "stock": stock.get(vt.antigen_id) if stock else None,
                "overdue_days": (today - d["due_on"]).days if d["status"] == "overdue" else 0}
         if d["status"] in ("due", "overdue"):
             earliest = child.date_of_birth + timedelta(days=dp.DOSE_MIN_AGE_DAYS.get(code, 0))
